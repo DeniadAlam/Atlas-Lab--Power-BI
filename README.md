@@ -1,168 +1,49 @@
-# HR Analytics — Power BI Case Study (Atlas Labs)
+<img src=".github/cover.svg" alt="HR attrition in Power BI: share of employees who left, by years at the company" width="100%">
 
-**Project type:** Power BI case study   
-**Author:** Md Deniad Alam
-**Date:** 04-02-2026
+# HR analytics for Atlas Labs
 
----
+A four-page Power BI report on headcount, pay, performance reviews and attrition for a fictional company of 1,470 employees.
 
-## Overview
+## What the data shows
 
-This repository contains a Power BI case study that analyzes Human Resources data for a fictional company called **Atlas Labs**. The goal is to build a reusable, well-modeled Power BI report that helps HR stakeholders monitor key HR metrics (headcount, attrition, hiring trends) and understand factors that influence attrition. The project follows a hands-on case-study workflow: import data, build a data model, create DAX measures, and design report pages with clear visualizations and a branded navigation bar. :contentReference[oaicite:0]{index=0}
+| Question | Answer |
+| --- | --- |
+| How many people left? | 237 of 1,470, a 16.1% attrition rate |
+| Does overtime matter? | 30.5% of people working overtime left, against 10.4% of those who did not |
+| Does travel matter? | 24.9% of frequent travellers left, against 8.0% of those who never travel |
+| When do people leave? | Mostly in their first two years, when about one in three goes |
 
----
+These are associations in the dataset. They do not show what caused people to leave.
 
-## Objectives
+## The report
 
-- Import HR tables and build a clean star-like data model.  
-- Perform exploratory data analysis (EDA) on demographic and performance characteristics.  
-- Create robust DAX measures to compute headcount, active vs inactive employees, attrition rates (overall and date-based), and rating/satisfaction measures using `USERELATIONSHIP()` where applicable.  
-- Create UX-focused report pages and visuals to communicate insights (cards, line charts, combo charts, stacked columns). :contentReference[oaicite:1]{index=1}
+| Overview | Demographics |
+| --- | --- |
+| ![Overview page with headcount cards and hiring trends](SS/1.jpg) | ![Demographics page](SS/2.jpg) |
+| **Performance tracker** | **Attrition** |
+| ![Performance tracker page](SS/3.jpg) | ![Attrition page with rates by tenure, overtime and travel](SS/4.jpg) |
 
----
+## How it is built
 
-## Dataset
+- **Model.** Employee and date dimensions around a table of 6,709 performance reviews, with lookup tables for rating, satisfaction and education levels.
+- **Date table.** Written in DAX, with calendar and fiscal periods. See [`DimDate.txt`](Datasets/DimDate.txt).
+- **Measures.** Inactive relationships are switched on inside a measure with `USERELATIONSHIP()`, so one date table serves both hire dates and review dates.
 
-- The dataset is a fictitious HR dataset for **Atlas Labs** (provided with the DataCamp case study). It includes tables such as `DimEmployee`, `DimDate`, `FactPerformanceRating`, `DimRatingLevel`, and `DimSatisfiedLevel`. Use this dataset or an anonymized equivalent for your PBIX. :contentReference[oaicite:2]{index=2}
-
----
-
-## What’s included in this repo
-
-/ (root)
-├── HR_Attrition_AtlasLabs.pbix        # Power BI report (recommended to include if allowed)
-├── data/                              # (Optional) CSVs or sample data extracts
-├── images/                            # Dashboard screenshots for README
-├── README.md                          # This file
-└── docs/                              # Explanations, model diagrams, DAX snippets
-
-
-
-
-> If you cannot commit the `.pbix` due to privacy or license policies, include screenshots (`images/`) and a thorough README instead.
-
----
-
-## Report pages & key visuals
-
-Each report page contains a navigation bar (rectangle with `#05192d` background and `#03ef62` text), page title, and a set of visuals. Example pages you can include:
-
-- **Overview**
-  - KPI cards: `TotalEmployees`, `ActiveEmployees`, `InactiveEmployees`, `Attrition Rate`
-  - Trend chart: `TotalEmployeesDate` (by `DimDate[Year]`)
-- **Attrition Analysis**
-  - Combo chart: `% Attrition Rate` (line) + `TotalEmployees` (columns) by `BusinessTravel` — renamed *“Attrition by Travel Frequency”*
-  - Clustered column: `% Attrition Rate` by `OverTime` — renamed *“Attrition by Overtime Requirement”*
-- **Demographics**
-  - Stacked column: `TotalEmployees` by `AgeBins` (created in Power Query)
-- **Performance & Satisfaction**
-  - Line charts: `SelfRating` and `ManagerRating` by year
-  - Cards / Matrix: `EnvironmentSatisfaction`, `RelationshipSatisfaction`, `WorkLifeBalance` (measures using `USERELATIONSHIP()`)
-- **Employee Details**
-  - Slicer: `FullName` (Single select + Search enabled, titled *Select employee*)
-  - Cards: `LastReviewDate`, `NextReviewDate`
-
----
-
-## Key modeling & transformation steps
-
-1. **Power Query**
-   - Import tables and perform any necessary type conversions.
-   - Create `AgeBins` via a conditional column (bins: `<20`, `20-29`, `30-39`, `40-49`, `50+`).
-   - Rename and clean columns for clarity.
-
-2. **Data Model**
-   - Build relations between `DimDate`, `DimEmployee`, and `FactPerformanceRating`.
-   - Keep only one active date relationship for facts (use inactive date relationships for role-playing dates like HireDate and activate them inside measures with `USERELATIONSHIP()`).
-
-3. **Calculated columns**
-   - `FullName = DimEmployee[FirstName] & " " & DimEmployee[LastName]`
-
----
-
-## Important DAX measures (examples)
-
-> These examples are ready to paste into your **_Measures** table. Adjust table/column names to match your model.
-
-### Headcount & attrition
-```DAX
-TotalEmployees :=
-COUNTROWS( DimEmployee )   -- or an equivalent measure you prefer
-
-ActiveEmployees :=
-CALCULATE( [TotalEmployees], DimEmployee[Attrition] = "No" )
-
-InactiveEmployees :=
-CALCULATE( [TotalEmployees], DimEmployee[Attrition] = "Yes" )
-
--- Date-aware totals using inactive hire-date relationship
-TotalEmployeesDate :=
-CALCULATE( [TotalEmployees],
-    USERELATIONSHIP( DimDate[Date], DimEmployee[HireDate] ) )
-
-InactiveEmployeesDate :=
-CALCULATE( [InactiveEmployees],
-    USERELATIONSHIP( DimDate[Date], DimEmployee[HireDate] ) )
-
-% Attrition Rate :=
-DIVIDE( [InactiveEmployees], [TotalEmployees] )
-
-% Attrition Rate Date :=
-DIVIDE( [InactiveEmployeesDate], [TotalEmployeesDate] )
-
-
-Ratings & satisfaction (activate relationships inside measures)
-SelfRating =
+```dax
+TotalEmployeesDate =
 CALCULATE(
-    MAX( FactPerformanceRating[SelfRating] ),
-    USERELATIONSHIP( FactPerformanceRating[SelfRating], DimRatingLevel[RatingLevel] )
+    [TotalEmployees],
+    USERELATIONSHIP( DimDate[Date], DimEmployee[HireDate] )
 )
+```
 
-ManagerRating =
-CALCULATE(
-    MAX( FactPerformanceRating[ManagerRating] ),
-    USERELATIONSHIP( FactPerformanceRating[ManagerRating], DimRatingLevel[RatingLevel] )
-)
+## Open it
 
-EnvironmentSatisfaction =
-CALCULATE(
-    MAX( FactPerformanceRating[EnvironmentSatisfaction] ),
-    USERELATIONSHIP( FactPerformanceRating[EnvironmentSatisfaction], DimSatisfiedLevel[SatisfactionLevel] )
-)
--- and similarly for RelationshipSatisfaction and WorkLifeBalance
+1. Download [`My Work.pbix`](My%20Work.pbix).
+2. Open it in [Power BI Desktop](https://www.microsoft.com/power-platform/products/power-bi/desktop).
 
+The source tables are in [`Datasets`](Datasets).
 
+## Credits
 
-Review dates
-LastReviewDate =
-IF(
-    MAX( FactPerformanceRating[ReviewDate] ) = BLANK(),
-    "No Review Yet",
-    FORMAT( MAX( FactPerformanceRating[ReviewDate] ), "MM/dd/yyyy" )
-)
-
-NextReviewDate =
-VAR reviewOrHire =
-    IF(
-        MAX( FactPerformanceRating[ReviewDate] ) = BLANK(),
-        MAX( DimEmployee[HireDate] ),
-        MAX( FactPerformanceRating[ReviewDate] )
-    )
-RETURN
-FORMAT( reviewOrHire + 365, "MM/dd/yyyy" )
-
-
-### How to run / review this project
-
-Clone this repository.
-
-Open My Work.pbix in Power BI Desktop.
-
-
-Credits & sources
-
-Case Study: HR Analytics in Power BI — DataCamp (Atlas Labs dataset, course materials).
-
-Supporting PDF & webinar materials (DataCamp resources).
-
-Community write-ups and walkthroughs used as inspiration (personal blog / Medium posts).
+The dataset and brief come from DataCamp's HR Analytics in Power BI case study.
